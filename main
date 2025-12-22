@@ -27,6 +27,12 @@ typedef struct TRoutesArr {
   int capacity;
 }TRoutesArr;
 
+typedef struct TVisitedCitiesArr {
+  char **data;
+  int length;
+  int capacity;
+}TVisitedCities;
+
 void initRoutesArr(TRoutesArr *arr) {
   arr->data = (TROUTE *)malloc(sizeof(TROUTE));
   arr->capacity = 1;
@@ -46,6 +52,34 @@ void appendRoutesArr(TRoutesArr *arr, TROUTE item) {
     arr->data = (TROUTE *)realloc(arr->data, arr->capacity * sizeof(TROUTE));
   }
   arr->data[arr->length++] = item;
+}
+
+void initVisitedCitiesArr(TVisitedCities *arr) {
+  arr->data = (char**)malloc(sizeof(char*));
+  arr->capacity = 1;
+  arr->length = 0;
+}
+
+void freeVisitedCitiesArr(TVisitedCities *arr) {
+  for (int i = 0; i < arr->length; i++) {
+    free(arr->data[i]);
+    arr->data[i] = NULL;
+  }
+  free(arr->data);
+  arr->data = NULL;
+  arr->length = 0;
+  arr->capacity = 0;
+}
+
+void appendVisitedCitiesArr(TVisitedCities *arr, char *item) {
+  if (arr->length == arr->capacity) {
+    arr->capacity *= 2;
+    arr->data = (char**)realloc(arr->data, arr->capacity * sizeof(char*));
+  }
+  char* city = (char*)malloc(sizeof(char)*strlen(item)+1);
+  strncpy(city, item,strlen(item)+1);
+  arr->data[arr->length++] = city;
+  city = NULL;
 }
 
 void processInput(const char data[], TRoutesArr *routesArr) {
@@ -94,6 +128,20 @@ void processInput(const char data[], TRoutesArr *routesArr) {
   } while ( startPtr[0]!='\0');
 }
 
+void findCircuits(TRoutesArr routesArr, const char from[], int *counter) {
+  // appendnut list navstivenych miest o mesto from
+  for (int i = 0; i < routesArr.length; i++) {
+    // pridat do podmienky ci mesto do ktoreho idem uz nahodou nie je v liste navstivenych (namiesto counteru)
+    if (strncmp(routesArr.data[i].from,from, strlen(from))==0 && *counter<20) {
+      printf("Cena: %d, Z %s DO %s\n", routesArr.data[i].price, routesArr.data[i].from, routesArr.data[i].to);
+      *counter=*counter+1;
+      // vytvorit novy pointer a prekopirovat don navstivene mesta, novy poslat do rekurzie
+      findCircuits(routesArr, routesArr.data[i].to, counter);
+
+    }
+  }
+}
+
 TTRIP * makeTrip ( char    desc[],
                    int     cities,
                    int     cost,
@@ -134,12 +182,16 @@ void findTrips ( const char data[], const char from[], int costMax )
   processInput(data,&routesArr);
 
   // DEBUG VYPIS
-  printf("\n=================POLE\n");
-  for (int i = 0; i < routesArr.length; i++) {
-    printf("Cena: %d, Z %s DO %s\n", routesArr.data[i].price, routesArr.data[i].from, routesArr.data[i].to);
-  }
+  int c = 0;
+  TVisitedCities visitedCities;
+  initVisitedCitiesArr(&visitedCities);
+  findCircuits(routesArr, from, &c);
 
 
+
+
+
+  freeVisitedCitiesArr(&visitedCities);
   freeRoutesArr(&routesArr);
 }
 
