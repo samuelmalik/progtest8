@@ -71,7 +71,7 @@ void freeVisitedCitiesArr(TVisitedCities *arr) {
   arr->capacity = 0;
 }
 
-void appendVisitedCitiesArr(TVisitedCities *arr, char *item) {
+void appendVisitedCitiesArr(TVisitedCities *arr, const char *item) {
   if (arr->length == arr->capacity) {
     arr->capacity *= 2;
     arr->data = (char**)realloc(arr->data, arr->capacity * sizeof(char*));
@@ -128,15 +128,57 @@ void processInput(const char data[], TRoutesArr *routesArr) {
   } while ( startPtr[0]!='\0');
 }
 
-void findCircuits(TRoutesArr routesArr, const char from[], int *counter) {
+void cpyArr(TVisitedCities*source, TVisitedCities*destination) {
+  for (int i = 0; i < source->length; i++) {
+    char *city = (char*)malloc(sizeof(char)*strlen(source->data[i])+1);
+    strncpy(city,source->data[i],strlen(source->data[i])+1);
+    appendVisitedCitiesArr(destination, city);
+    free(city);
+  }
+}
+
+void findCircuits(TRoutesArr routesArr, const char from[], int *counter, TVisitedCities *visited) {
   // appendnut list navstivenych miest o mesto from
+
+  appendVisitedCitiesArr(visited,from);
   for (int i = 0; i < routesArr.length; i++) {
+
     // pridat do podmienky ci mesto do ktoreho idem uz nahodou nie je v liste navstivenych (namiesto counteru)
-    if (strncmp(routesArr.data[i].from,from, strlen(from))==0 && *counter<20) {
+    //
+
+    if (strncmp(routesArr.data[i].from,from, strlen(from))==0 && *counter<5000) {
+      bool alreadyVisited = false;
+      for (int j = 0; j < visited->length; j++) {
+        if (strlen(visited->data[j])==strlen(routesArr.data[i].to)&&(strncmp(visited->data[j], routesArr.data[i].to,strlen(visited->data[j]))==0)) {
+          alreadyVisited = true;
+          break;
+        }
+
+      }
       printf("Cena: %d, Z %s DO %s\n", routesArr.data[i].price, routesArr.data[i].from, routesArr.data[i].to);
-      *counter=*counter+1;
-      // vytvorit novy pointer a prekopirovat don navstivene mesta, novy poslat do rekurzie
-      findCircuits(routesArr, routesArr.data[i].to, counter);
+      //printf("TEST");
+      //printf("Uz som tu bol?: %d\n", alreadyVisited);
+
+      if (alreadyVisited==false) {
+        *counter=*counter+1;
+        // vytvorit novy pointer a prekopirovat don navstivene mesta, novy poslat do rekurzie
+        TVisitedCities Nvisited;
+        initVisitedCitiesArr(&Nvisited);
+        cpyArr(visited, &Nvisited);
+        // VYPIS TRASY
+
+        findCircuits(routesArr, routesArr.data[i].to, counter,&Nvisited);
+        freeVisitedCitiesArr(&Nvisited);
+      } else {
+        printf("=========\n");
+        printf("Cela cesta:");
+        for (int j = 0; j < visited->length; j++) {
+          printf(" %s ", visited->data[j]);
+        }
+        printf(" %s ", routesArr.data[i].to);
+        printf("\n\n");
+      }
+
 
     }
   }
@@ -185,7 +227,7 @@ void findTrips ( const char data[], const char from[], int costMax )
   int c = 0;
   TVisitedCities visitedCities;
   initVisitedCitiesArr(&visitedCities);
-  findCircuits(routesArr, from, &c);
+  findCircuits(routesArr, from, &c, &visitedCities);
 
 
 
