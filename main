@@ -137,16 +137,16 @@ void cpyArr(TVisitedCities*source, TVisitedCities*destination) {
   }
 }
 
-void findCircuits(TRoutesArr routesArr, const char from[], int *counter, TVisitedCities *visited) {
+void findCircuits(TRoutesArr routesArr, const char from[], TVisitedCities *visited, int totalCost, int maxCost) {
   // appendnut list navstivenych miest o mesto from
 
   appendVisitedCitiesArr(visited,from);
   for (int i = 0; i < routesArr.length; i++) {
 
-    // pridat do podmienky ci mesto do ktoreho idem uz nahodou nie je v liste navstivenych (namiesto counteru)
-    //
+    // condition for only choosing routes starting in city we currently are in
+    if (strncmp(routesArr.data[i].from,from, strlen(from))==0) {
 
-    if (strncmp(routesArr.data[i].from,from, strlen(from))==0 && *counter<5000) {
+      // check if its our first time in that city
       bool alreadyVisited = false;
       for (int j = 0; j < visited->length; j++) {
         if (strlen(visited->data[j])==strlen(routesArr.data[i].to)&&(strncmp(visited->data[j], routesArr.data[i].to,strlen(visited->data[j]))==0)) {
@@ -155,27 +155,30 @@ void findCircuits(TRoutesArr routesArr, const char from[], int *counter, TVisite
         }
 
       }
-      printf("Cena: %d, Z %s DO %s\n", routesArr.data[i].price, routesArr.data[i].from, routesArr.data[i].to);
+      //printf("Cena: %d, Z %s DO %s\n", routesArr.data[i].price, routesArr.data[i].from, routesArr.data[i].to);
+      //printf("Zatial sucet ceny: %d\n", totalCost+routesArr.data[i].price);
       //printf("TEST");
       //printf("Uz som tu bol?: %d\n", alreadyVisited);
 
-      if (alreadyVisited==false) {
-        *counter=*counter+1;
+      if (alreadyVisited==false && totalCost+routesArr.data[i].price<maxCost) {
         // vytvorit novy pointer a prekopirovat don navstivene mesta, novy poslat do rekurzie
         TVisitedCities Nvisited;
         initVisitedCitiesArr(&Nvisited);
         cpyArr(visited, &Nvisited);
         // VYPIS TRASY
 
-        findCircuits(routesArr, routesArr.data[i].to, counter,&Nvisited);
+        findCircuits(routesArr, routesArr.data[i].to, &Nvisited, totalCost+routesArr.data[i].price, maxCost);
         freeVisitedCitiesArr(&Nvisited);
-      } else {
+        // Condition checking if we have full trip not exceding price limit
+      } else if (strncmp(routesArr.data[i].to, visited->data[0], strlen(visited->data[0]))==0 && totalCost+routesArr.data[i].price<=maxCost){
+        // AKTUALNE PRINOTVANIE, TREBA PREROBIT NA UKLADANIE DO POLA
         printf("=========\n");
-        printf("Cela cesta:");
+        printf("Cena: %d, Cela cesta:", totalCost+routesArr.data[i].price);
         for (int j = 0; j < visited->length; j++) {
           printf(" %s ", visited->data[j]);
         }
         printf(" %s ", routesArr.data[i].to);
+
         printf("\n\n");
       }
 
@@ -223,16 +226,12 @@ void findTrips ( const char data[], const char from[], int costMax )
   // save input to array of routes
   processInput(data,&routesArr);
 
-  // DEBUG VYPIS
-  int c = 0;
+  // DEBUG VYPIS (main funkcia)
   TVisitedCities visitedCities;
   initVisitedCitiesArr(&visitedCities);
-  findCircuits(routesArr, from, &c, &visitedCities);
+  findCircuits(routesArr, from, &visitedCities, 0, costMax);
 
-
-
-
-
+  // Free memory
   freeVisitedCitiesArr(&visitedCities);
   freeRoutesArr(&routesArr);
 }
@@ -272,10 +271,10 @@ int main ()
 377: Lisboa -> Zagreb
 )";
 
+  findTrips ( data1, "Prague", 270 );
+  findTrips ( data1, "Wien", 270 );
 
 
-    findTrips ( data0, "Prague", 300 );
-  findTrips ( data1, "Prague", 300 );
 
 
  /* TTRIP * t;
