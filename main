@@ -15,6 +15,13 @@ typedef struct TTrip
   int            m_Cost;
 } TTRIP;
 
+typedef struct TTripItem
+{
+  char         * desc;
+  int            cities;
+  int            cost;
+} TTRIPITEM;
+
 typedef struct TRoute {
   char from[CITY_NAME_MAX+1];
   char to[CITY_NAME_MAX+1];
@@ -32,6 +39,21 @@ typedef struct TVisitedCitiesArr {
   int length;
   int capacity;
 }TVisitedCities;
+
+typedef struct TTripArr {
+  TTRIPITEM *data;
+  int length;
+  int capacity;
+}TTRIPARR;
+
+int comp(const void *a, const void *b) {
+  TTRIPITEM *aa = (TTRIPITEM *)a;
+  TTRIPITEM *bb = (TTRIPITEM *)b;
+
+  if (aa->cost > bb->cost) return 1;
+  if (aa->cost < bb->cost) return -11;
+  return 0;
+}
 
 void initRoutesArr(TRoutesArr *arr) {
   arr->data = (TROUTE *)malloc(sizeof(TROUTE));
@@ -80,6 +102,31 @@ void appendVisitedCitiesArr(TVisitedCities *arr, const char *item) {
   strncpy(city, item,strlen(item)+1);
   arr->data[arr->length++] = city;
   city = NULL;
+}
+
+void initTripsArr(TTRIPARR *arr) {
+  arr->data = (TTRIPITEM*)malloc(sizeof(TTRIPITEM));
+  arr->capacity = 1;
+  arr->length = 0;
+}
+
+void freeTripsArr(TTRIPARR *arr) {
+  for (int i = 0; i < arr->length; i++) {
+    free(arr->data[i].desc);
+    arr->data[i].desc = NULL;
+  }
+  free(arr->data);
+  arr->data = NULL;
+  arr->length = 0;
+  arr->capacity = 0;
+}
+
+void appendTripsArr(TTRIPARR *arr, TTRIPITEM item) {
+  if (arr->length == arr->capacity) {
+    arr->capacity *= 2;
+    arr->data = (TTRIPITEM*)realloc(arr->data, arr->capacity * sizeof(TTRIPITEM));
+  }
+  arr->data[arr->length++] = item;
 }
 
 void processInput(const char data[], TRoutesArr *routesArr) {
@@ -137,7 +184,7 @@ void cpyArr(TVisitedCities*source, TVisitedCities*destination) {
   }
 }
 
-void findCircuits(TRoutesArr routesArr, const char from[], TVisitedCities *visited, int totalCost, int maxCost) {
+void findCircuits(TRoutesArr routesArr, const char from[], TVisitedCities *visited, int totalCost, int maxCost, TTRIPARR* trips) {
   // appendnut list navstivenych miest o mesto from
 
   appendVisitedCitiesArr(visited,from);
@@ -167,22 +214,41 @@ void findCircuits(TRoutesArr routesArr, const char from[], TVisitedCities *visit
         cpyArr(visited, &Nvisited);
         // VYPIS TRASY
 
-        findCircuits(routesArr, routesArr.data[i].to, &Nvisited, totalCost+routesArr.data[i].price, maxCost);
+        findCircuits(routesArr, routesArr.data[i].to, &Nvisited, totalCost+routesArr.data[i].price, maxCost, trips);
         freeVisitedCitiesArr(&Nvisited);
         // Condition checking if we have full trip not exceding price limit
       } else if (strncmp(routesArr.data[i].to, visited->data[0], strlen(visited->data[0]))==0 && totalCost+routesArr.data[i].price<=maxCost){
         // AKTUALNE PRINOTVANIE, TREBA PREROBIT NA UKLADANIE DO POLA
-        printf("=========\n");
-        printf("Cena: %d, Cela cesta:", totalCost+routesArr.data[i].price);
-        for (int j = 0; j < visited->length; j++) {
-          printf(" %s ", visited->data[j]);
+        TTRIPITEM trip;
+        // printf("=========\n");
+        // printf("Cena: %d, Cela cesta:", totalCost+routesArr.data[i].price);
+        //
+        // for (int j = 0; j < visited->length; j++) {
+        //   printf(" %s ", visited->data[j]);
+        // }
+        // printf(" %s ", routesArr.data[i].to);
+
+
+
+
+        trip.cost = totalCost+routesArr.data[i].price;
+        trip.cities = visited->length;
+        trip.desc = (char*)malloc(visited->length*105*sizeof(char));
+
+        int offset = 0;
+        for (int j =0; j<visited->length;j++) {
+          strcpy(trip.desc+offset,visited->data[j]);
+
+          offset+=strlen(visited->data[j]);
+          trip.desc[offset]=' ';
+          trip.desc[offset+1]='-';
+          trip.desc[offset+2]='>';
+          trip.desc[offset+3]=' ';
+          offset+=4;
         }
-        printf(" %s ", routesArr.data[i].to);
-
-        printf("\n\n");
+        strcpy(trip.desc+offset,routesArr.data[i].to);
+        appendTripsArr(trips, trip);
       }
-
-
     }
   }
 }
@@ -229,9 +295,18 @@ void findTrips ( const char data[], const char from[], int costMax )
   // DEBUG VYPIS (main funkcia)
   TVisitedCities visitedCities;
   initVisitedCitiesArr(&visitedCities);
-  findCircuits(routesArr, from, &visitedCities, 0, costMax);
 
+  TTRIPARR trips;
+  initTripsArr(&trips);
+  findCircuits(routesArr, from, &visitedCities, 0, costMax, &trips);
+  qsort(trips.data, trips.length, sizeof(trips.data[0]), comp);
+
+  // Vypis z pola tripov
+  for (int i =0; i< trips.length;i++) {
+    printf("=============\n Cesta cislo %d\n Cena: %d\n Pocet miest: %d\n Trasa: \"%s\"\n=============\n\n", i+1, trips.data[i].cost, trips.data[i].cities, trips.data[i].desc);
+  }
   // Free memory
+  freeTripsArr(&trips);
   freeVisitedCitiesArr(&visitedCities);
   freeRoutesArr(&routesArr);
 }
@@ -271,8 +346,7 @@ int main ()
 377: Lisboa -> Zagreb
 )";
 
-  findTrips ( data1, "Prague", 270 );
-  findTrips ( data1, "Wien", 270 );
+  findTrips ( data1, "Lisboa", 1000 );
 
 
 
